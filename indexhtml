@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบเฝ้าระวังพื้นที่อัจฉริยะ (จดจำอุปกรณ์ & รัศมี)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 180px;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen p-4 sm:p-6">
+  <div class="max-w-3xl mx-auto space-y-5">
+    <!-- ส่วนหัว -->
+    <header class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-lg">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold text-sky-400">ระบบเฝ้าระวังพื้นที่อัจฉริยะ</h1>
+          <p class="text-sm text-slate-400 mt-1">จดจำอุปกรณ์และที่อยู่ของคุณอัตโนมัติ พร้อมตรวจสอบรัศมี 500 ม. – 100 กม.</p>
+        </div>
+        <span id="statusBadge" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 w-fit">
+          สถานะ: ปกติ (0)
+        </span>
+      </div>
+      <!-- แถบแจ้งเหตุการณ์จริงด้านบน -->
+      <div id="topEventBanner" class="mt-4 p-3 rounded-xl bg-slate-950/80 border border-slate-800 text-sm text-slate-300 flex items-start gap-2">
+        <span id="topBannerIcon">✅</span>
+        <div>
+          <p id="topBannerTitle" class="font-semibold text-emerald-400">สถานการณ์ปัจจุบัน: ปกติ (0)</p>
+          <p id="topBannerDetail" class="text-xs text-slate-400 mt-0.5">กดปุ่ม "ตรวจสอบเหตุการณ์จริงตอนนี้" เพื่อค้นหาภัยพิบัติหรือประกาศเตือนภัยล่าสุดในพื้นที่ของคุณ</p>
+        </div>
+      </div>
+    </header>
+
+    <!-- ข้อมูลอุปกรณ์และที่อยู่ที่จดจำไว้ -->
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg space-y-4">
+      <h2 class="text-base font-semibold text-slate-200 flex items-center gap-2">
+        <span>📱</span> ข้อมูลอุปกรณ์และการตั้งค่าสถานที่
+      </h2>
+
+      <!-- แสดงข้อมูลอุปกรณ์ -->
+      <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 text-xs sm:text-sm text-slate-300 space-y-1">
+        <p><span class="text-slate-500">อุปกรณ์ที่ตรวจพบ:</span> <span id="deviceName" class="text-sky-300 font-medium">กำลังตรวจสอบ...</span></p>
+        <p><span class="text-slate-500">รหัสจำลองเครื่อง (Device ID):</span> <span id="deviceId" class="font-mono text-amber-300">-</span></p>
+        <p><span class="text-slate-500">พิกัดที่บันทึกไว้:</span> <span id="savedCoords" class="text-emerald-300">ยังไม่ได้อนุญาตโลเคชัน</span></p>
+      </div>
+
+      <!-- ฟอร์มกรอกชื่อ ที่อยู่ จังหวัด -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label for="inputName" class="block text-xs text-slate-400 mb-1">ชื่อ-นามสกุล / ชื่อจุดสังเกต</label>
+          <input id="inputName" type="text" placeholder="เช่น บ้านของฉัน, สมชาย"
+            class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500" />
+        </div>
+        <div>
+          <label for="inputProvince" class="block text-xs text-slate-400 mb-1">จังหวัด</label>
+          <input id="inputProvince" type="text" placeholder="เช่น สมุทรปราการ, ภูเก็ต"
+            class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500" />
+        </div>
+        <div class="sm:col-span-2">
+          <label for="inputAddress" class="block text-xs text-slate-400 mb-1">ที่อยู่ / รายละเอียดเพิ่มเติม</label>
+          <input id="inputAddress" type="text" placeholder="เช่น ซอย/ถนน ตำบล อำเภอ"
+            class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500" />
+        </div>
+      </div>
+
+      <!-- ปุ่มอนุญาตโลเคชันและเพิ่มสถานที่ -->
+      <div class="flex flex-wrap gap-2 pt-1">
+        <button id="btnLocate" class="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-sm transition cursor-pointer">
+          📍 กดอนุญาตโลเคชัน (GPS)
+        </button>
+        <button id="btnAddPlace" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm transition cursor-pointer">
+          ➕ เพิ่มในรายการสถานที่
+        </button>
+      </div>
+
+      <!-- ปุ่มเลือกสถานที่ที่บันทึกไว้หลายแห่ง -->
+      <div id="savedPlacesWrap" class="pt-2 border-t border-slate-800/80 space-y-2 hidden">
+        <p class="text-xs text-slate-400">กดเลือกสถานที่ที่ต้องการเฝ้าระวัง:</p>
+        <div id="savedPlacesList" class="flex flex-wrap gap-2"></div>
+      </div>
+      <p id="saveMessage" class="text-xs text-emerald-400 hidden"></p>
+    </section>
+
+    <!-- เลือกรัศมีการตรวจสอบ -->
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <h2 class="text-base font-semibold text-slate-200">📡 รัศมีการตรวจสอบรอบพื้นที่</h2>
+        <span id="radiusLabel" class="text-sm font-semibold text-sky-400">500 เมตร (0.5 กม.)</span>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <button data-radius="0.5" class="radius-btn px-3 py-2 rounded-xl border border-sky-500 bg-sky-500/20 text-sky-300 text-sm font-medium cursor-pointer">500 เมตร</button>
+        <button data-radius="5" class="radius-btn px-3 py-2 rounded-xl border border-slate-700 bg-slate-950 text-slate-300 text-sm font-medium cursor-pointer">5 กม.</button>
+        <button data-radius="50" class="radius-btn px-3 py-2 rounded-xl border border-slate-700 bg-slate-950 text-slate-300 text-sm font-medium cursor-pointer">50 กม.</button>
+        <button data-radius="100" class="radius-btn px-3 py-2 rounded-xl border border-slate-700 bg-slate-950 text-slate-300 text-sm font-medium cursor-pointer">100 กม.</button>
+      </div>
+
+      <div class="flex flex-wrap gap-2 pt-1">
+        <button id="btnStart24h" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm transition cursor-pointer">
+          ▶️ เริ่มเฝ้าระวังอัตโนมัติ 24 ชม.
+        </button>
+        <button id="btnStop24h" class="px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-semibold text-sm transition cursor-pointer hidden">
+          ⏹ หยุดชั่วคราว
+        </button>
+        <button id="btnStopSiren" class="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-semibold text-sm transition cursor-pointer hidden">
+          🔕 ปิดเสียงไซเรน
+        </button>
+      </div>
+      <p id="liveStatusText" class="text-xs text-slate-400 hidden"></p>
+    </section>
+
+    <!-- กราฟแสดงระดับความผิดปกติ -->
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-semibold text-slate-200">📈 กราฟติดตามสัญญาณในพื้นที่</h2>
+        <span id="peakText" class="text-xs text-slate-400">ค่าปัจจุบัน: 0</span>
+      </div>
+      <div class="bg-slate-950 border border-slate-800 rounded-xl p-2">
+        <canvas id="signalChart"></canvas>
+      </div>
+    </section>
+
+    <!-- กล่องข้อความแจ้งเตือนอัตโนมัติ -->
+    <section id="alertCard" class="bg-slate-900 border-l-4 border-emerald-500 border-t border-r border-b border-t-slate-800 border-r-slate-800 border-b-slate-800 rounded-2xl p-5 shadow-lg space-y-2">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-semibold text-slate-100">แจ้งเตือนอัตโนมัติ</h2>
+        <span id="alertLevel" class="text-sm font-bold text-emerald-400">ระดับ 0</span>
+      </div>
+      <p id="alertMessage" class="text-sm text-slate-300">
+        0 — สถานการณ์ปกติ ไม่มีเหตุการณ์ผิดปกติในรัศมีที่เลือก
+      </p>
+      <ul id="guideList" class="list-disc list-inside text-sm text-slate-300 space-y-1 pt-1"></ul>
+      <div id="sourcesBox" class="hidden pt-2 border-t border-slate-800/80 text-xs text-slate-400 space-y-1">
+        <p class="font-semibold text-slate-300">แหล่งข้อมูลอ้างอิงล่าสุด:</p>
+        <ul id="sourcesList" class="list-disc list-inside space-y-0.5"></ul>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'smart_disaster_user_profile_v1';
+    const DEFAULT_API_KEY = 'AQ.Ab8RN6LTJ7B8ic3FNlf2QI6JgoESyMFM2B09o7BD8YRMxcZ36g';
+    let currentLat = null;
+    let currentLng = null;
+    let selectedRadiusKm = 0.5;
+    let signalHistory = Array(40).fill(0);
+    let currentLevel = 0;
+    let savedPlaces = [];
+    let monitorInterval = null;
+    let audioCtx = null;
+    let sirenOsc = null;
+    let sirenTimer = null;
+
+    // ฟังก์ชันตั้งค่ารัศมีการตรวจสอบ
+    function setRadius(km) {
+      selectedRadiusKm = km;
+      const label = document.getElementById('radiusLabel');
+      label.textContent = km < 1 ? `${km * 1000} เมตร (${km} กม.)` : `${km} กม.`;
+
+      document.querySelectorAll('.radius-btn').forEach(btn => {
+        const val = parseFloat(btn.getAttribute('data-radius'));
+        if (val === km) {
+          btn.className = 'radius-btn px-3 py-2 rounded-xl border border-sky-500 bg-sky-500/20 text-sky-300 text-sm font-medium cursor-pointer';
+        } else {
+          btn.className = 'radius-btn px-3 py-2 rounded-xl border border-slate-700 bg-slate-950 text-slate-300 text-sm font-medium cursor-pointer';
+        }
+      });
+    }
+
+    // ฟังก์ชันวาดกราฟสัญญาณ
+    function drawChart() {
+      const canvas = document.getElementById('signalChart');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // เส้นกริดแนวนอน
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1;
+      for (let i = 1; i <= 3; i++) {
+        const y = (h / 4) * i;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+
+      // วาดเส้นกราฟ
+      ctx.beginPath();
+      signalHistory.forEach((v, i) => {
+        const x = (i / (signalHistory.length - 1)) * w;
+        const y = h - (Math.min(Math.max(v, 0), 100) / 100) * (h - 24) - 12;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+
+      ctx.strokeStyle = currentLevel === 2 ? '#ef4444' : currentLevel === 1 ? '#f59e0b' : '#38bdf8';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+
+    // ปรับขนาด Canvas ตามหน้าจอและวาดกราฟใหม่
+    function resizeAndDrawChart() {
+      const canvas = document.getElementById('signalChart');
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width || 600;
+      canvas.height = rect.height || 180;
+      drawChart();
+    }
+
+    // ระบุรุ่น/ประเภทอุปกรณ์เบื้องต้น
+    function detectDeviceInfo() {
+      const ua = navigator.userAgent;
+      let type = 'อุปกรณ์ทั่วไป (Desktop/Web)';
+      if (/iPhone/i.test(ua)) type = 'Apple iPhone';
+      else if (/iPad/i.test(ua)) type = 'Apple iPad';
+      else if (/Android/i.test(ua)) type = 'สมาร์ทโฟน/แท็บเล็ต Android';
+      else if (/Macintosh/i.test(ua)) type = 'Mac';
+      else if (/Windows/i.test(ua)) type = 'Windows PC';
+      return type;
+    }
+
+    function getOrCreateDeviceId() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          if (parsed.deviceId) return parsed.deviceId;
+        } catch (e) {}
+      }
+      return 'DEV-' + Math.random().toString(36).substring(2, 8).toUpperCase();
+    }
+
+    // โหลดข้อมูลที่เคยบันทึกไว้เมื่อเปิดเว็บครั้งถัดไป
+    function loadSavedProfile() {
+      const deviceNameEl = document.getElementById('deviceName');
+      const deviceIdEl = document.getElementById('deviceId');
+      deviceNameEl.textContent = detectDeviceInfo();
+      deviceIdEl.textContent = getOrCreateDeviceId();
+
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+
+      try {
+        const data = JSON.parse(raw);
+        if (data.name) document.getElementById('inputName').value = data.name;
+        if (data.address) document.getElementById('inputAddress').value = data.address;
+        if (data.province) document.getElementById('inputProvince').value = data.province;
+        if (data.deviceId) deviceIdEl.textContent = data.deviceId;
+        if (Array.isArray(data.savedPlaces)) {
+          savedPlaces = data.savedPlaces;
+          renderSavedPlaces();
+        }
+        if (typeof data.lat === 'number' && typeof data.lng === 'number') {
+          currentLat = data.lat;
+          currentLng = data.lng;
+          document.getElementById('savedCoords').textContent =
+            `${currentLat.toFixed(5)}, ${currentLng.toFixed(5)} (จำค่าไว้แล้ว)`;
+        }
+        if (data.radiusKm) {
+          setRadius(data.radiusKm);
+        }
+      } catch (err) {
+        console.error('Error loading profile:', err);
+      }
+    }
+
+    function saveProfile() {
+      const profile = {
+        deviceId: document.getElementById('deviceId').textContent,
+        deviceName: detectDeviceInfo(),
+        name: document.getElementById('inputName').value.trim(),
+        address: document.getElementById('inputAddress').value.trim(),
+        province: document.getElementById('inputProvince').value.trim(),
+        lat: currentLat,
+        lng: currentLng,
+        radiusKm: selectedRadiusKm,
+        savedPlaces: savedPlaces,
+        savedAt: new Date().toISOString()
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
+    }
+
+    function renderSavedPlaces() {
+      const wrap = document.getElementById('savedPlacesWrap');
+      const list = document.getElementById('savedPlacesList');
+      list.innerHTML = '';
+      if (savedPlaces.length === 0) {
+        wrap.classList.add('hidden');
+        return;
+      }
+      wrap.classList.remove('hidden');
+      savedPlaces.forEach((place, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 hover:border-sky-500 text-xs text-slate-200 cursor-pointer';
+        btn.textContent = `📍 ${place.name || place.province || 'จุดที่ ' + (idx + 1)}`;
+        btn.addEventListener('click', () => {
+          document.getElementById('inputName').value = place.name || '';
+          document.getElementById('inputAddress').value = place.address || '';
+          document.getElementById('inputProvince').value = place.province || '';
+          currentLat = place.lat ?? null;
+          currentLng = place.lng ?? null;
+          if (currentLat !== null && currentLng !== null) {
+            document.getElementById('savedCoords').textContent =
+              `${currentLat.toFixed(5)}, ${currentLng.toFixed(5)}`;
+          }
+          saveProfile();
+          checkRealDisasterWithGemini();
+        });
+        list.appendChild(btn);
+      });
+    }
+
+    // ควบคุมเสียงไซเรนแจ้งเตือน (Web Audio API)
+    function startSiren() {
+      if (sirenTimer) return;
+      document.getElementById('btnStopSiren').classList.remove('hidden');
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      let high = true;
+      sirenTimer = setInterval(() => {
+        try {
+          if (sirenOsc) { sirenOsc.stop(); sirenOsc.disconnect(); }
+          sirenOsc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          sirenOsc.type = 'sawtooth';
+          sirenOsc.frequency.value = high ? 880 : 620;
+          gain.gain.value = 0.08;
+          sirenOsc.connect(gain);
+          gain.connect(audioCtx.destination);
+          sirenOsc.start();
+          high = !high;
+        } catch (e) {}
+      }, 450);
+    }
+
+    function stopSiren() {
+      clearInterval(sirenTimer);
+      sirenTimer = null;
+      if (sirenOsc) {
+        try { sirenOsc.stop(); sirenOsc.disconnect(); } catch (e) {}
+        sirenOsc = null;
+      }
+      document.getElementById('btnStopSiren').classList.add('hidden');
+    }
+
+    function setAlertState(level, detailText, customGuides = [], sources = []) {
+      currentLevel = level;
+      const badge = document.getElementById('statusBadge');
+      const card = document.getElementById('alertCard');
+      const levelEl = document.getElementById('alertLevel');
+      const msgEl = document.getElementById('alertMessage');
+      const listEl = document.getElementById('guideList');
+      const sourcesBox = document.getElementById('sourcesBox');
+      const sourcesList = document.getElementById('sourcesList');
+
+      // อัปเดตแถบเหตุการณ์จริงด้านบน
+      const topBannerIcon = document.getElementById('topBannerIcon');
+      const topBannerTitle = document.getElementById('topBannerTitle');
+      const topBannerDetail = document.getElementById('topBannerDetail');
+
+      listEl.innerHTML = '';
+      sourcesList.innerHTML = '';
+
+      if (level === 0) {
+        badge.className = 'inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 w-fit';
+        badge.textContent = 'สถานะ: ปกติ (0)';
+        card.className = 'bg-slate-900 border-l-4 border-emerald-500 border-t border-r border-b border-t-slate-800 border-r-slate-800 border-b-slate-800 rounded-2xl p-5 shadow-lg space-y-2';
+        levelEl.className = 'text-sm font-bold text-emerald-400';
+        levelEl.textContent = 'ระดับ 0';
+        msgEl.textContent = '0';
+        topBannerIcon.textContent = '✅';
+        topBannerTitle.className = 'font-semibold text-emerald-400';
+        topBannerTitle.textContent = 'สถานการณ์ปัจจุบัน: ปกติ (0)';
+        topBannerDetail.textContent = 'ไม่พบรายงานภัยพิบัติร้ายแรงในรัศมีที่เลือก';
+        sourcesBox.classList.add('hidden');
+        stopSiren();
+        signalHistory = Array(40).fill(0);
+        document.getElementById('peakText').textContent = 'ค่าปัจจุบัน: 0';
+        drawChart();
+        return;
+      }
+
+      const isHigh = level === 2;
+      if (isHigh) startSiren();
+      else stopSiren();
+      badge.className = `inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold w-fit ${isHigh ? 'bg-red-500/20 text-red-300 border border-red-500/30' : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'}`;
+      badge.textContent = isHigh ? 'สถานะ: แจ้งเตือนภัย!' : 'สถานะ: เฝ้าระวัง';
+      card.className = `bg-slate-900 border-l-4 ${isHigh ? 'border-red-500' : 'border-amber-500'} border-t border-r border-b border-t-slate-800 border-r-slate-800 border-b-slate-800 rounded-2xl p-5 shadow-lg space-y-2`;
+      levelEl.className = `text-sm font-bold ${isHigh ? 'text-red-400' : 'text-amber-400'}`;
+      levelEl.textContent = isHigh ? 'ระดับสูง (เตือนภัย)' : 'ระดับ 1 (เฝ้าระวัง)';
+      msgEl.textContent = detailText;
+
+      topBannerIcon.textContent = isHigh ? '🚨' : '⚠️';
+      topBannerTitle.className = `font-semibold ${isHigh ? 'text-red-400' : 'text-amber-400'}`;
+      topBannerTitle.textContent = isHigh ? 'แจ้งเตือนเหตุการณ์จริง: ระดับสูง' : 'เฝ้าระวังเหตุการณ์จริงในพื้นที่';
+      topBannerDetail.textContent = detailText.slice(0, 140) + (detailText.length > 140 ? '...' : '');
+
+      const guides = customGuides.length > 0 ? customGuides : [
+        'อยู่ห่างจากพื้นที่เสี่ยง ชายฝั่ง หรืออาคารที่ไม่มั่นคงทันที',
+        'เตรียมโทรศัพท์มือถือ แบตเตอรี่สำรอง เอกสารสำคัญ และน้ำดื่ม',
+        'ติดตามประกาศจากหน่วยงานทางการอย่างใกล้ชิด และปฏิบัติตามเส้นทางอพยพ'
+      ];
+      guides.forEach(text => {
+        const li = document.createElement('li');
+        li.textContent = text;
+        listEl.appendChild(li);
+      });
+
+      if (sources.length > 0) {
+        sourcesBox.classList.remove('hidden');
+        sources.forEach(src => {
+          const li = document.createElement('li');
+          const a = document.createElement('a');
+          a.href = src.uri;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          a.className = 'text-sky-400 hover:underline';
+          a.textContent = src.title;
+          li.appendChild(a);
+          sourcesList.appendChild(li);
+        });
+      } else {
+        sourcesBox.classList.add('hidden');
+      }
+    }
+
+    // ตรวจสอบเหตุการณ์จริงด้วย Gemini API + Google Search Grounding (และ Fallback ไป USGS เมื่อเจอ 429)
+    async function checkRealDisasterWithGemini() {
+      const liveStatus = document.getElementById('liveStatusText');
+      liveStatus.classList.remove('hidden');
+      liveStatus.className = 'text-xs text-sky-400';
+      liveStatus.textContent = 'กำลังตรวจสอบเหตุการณ์จริงในพื้นที่...';
+
+      const name = document.getElementById('inputName').value.trim();
+      const address = document.getElementById('inputAddress').value.trim();
+      const province = document.getElementById('inputProvince').value.trim();
+      const locationDesc = [name, address, province].filter(Boolean).join(' ') ||
+        (currentLat !== null ? `พิกัด ${currentLat.toFixed(4)}, ${currentLng.toFixed(4)}` : 'ประเทศไทย');
+
+      const prompt = `ตรวจสอบเหตุการณ์ภัยพิบัติทางธรรมชาติล่าสุด (เช่น แผ่นดินไหว สึนามิ น้ำท่วม พายุ ประกาศเตือนภัยกรมอุตุนิยมวิทยา) รอบพื้นที่ "${locationDesc}" ในรัศมี ${selectedRadiusKm} กิโลเมตร
+ตอบกลับเป็น JSON เท่านั้น ในรูปแบบ:
+{"level": 0, "summary": "สรุปสถานการณ์", "guides": ["คำแนะนำข้อ 1", "คำแนะนำข้อ 2"]}
+โดย level: 0 = ปกติ/สงบ, 1 = เฝ้าระวัง, 2 = เตือนภัยระดับสูง`;
+
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${DEFAULT_API_KEY}`;
+      const payload = {
+        contents: [{ parts: [{ text: prompt }] }],
+        tools: [{ google_search: {} }]
+      };
+
+      const fetchWithRetry = async (retries = 2, delay = 1500) => {
+        for (let i = 0; i < retries; i++) {
+          const response = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (response.ok) return response;
+          if (response.status === 429 && i < retries - 1) {
+            await new Promise(r => setTimeout(r, delay * Math.pow(2, i)));
+            continue;
+          }
+          if (response.status === 429) {
+            throw new Error('429');
+          }
+          if (response.status === 404) {
+            throw new Error('404');
+          }
+          throw new Error(`HTTP ${response.status} ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้`);
+        }
+      };
+
+      // ระบบสำรอง (Fallback) ดึงข้อมูลแผ่นดินไหวจริงจาก USGS ฟรี ไม่มี API Key และไม่ติด 429
+      const checkUSGSFallback = async () => {
+        const lat = currentLat !== null ? currentLat : 13.7563;
+        const lng = currentLng !== null ? currentLng : 100.5018;
+        const radiusKm = Math.max(selectedRadiusKm, 10);
+        const startTime = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+        const usgsUrl = `https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&latitude=${lat}&longitude=${lng}&maxradiuskm=${radiusKm}&starttime=${startTime}&limit=3`;
+
+        const res = await fetch(usgsUrl);
+        if (!res.ok) throw new Error(`USGS HTTP ${res.status}`);
+        const data = await res.json();
+        const features = data.features || [];
+
+        if (features.length === 0) {
+          signalHistory.push(0);
+          signalHistory.shift();
+          document.getElementById('peakText').textContent = 'ค่าปัจจุบัน: 0';
+          setAlertState(0, '0', [], [{ title: 'USGS Earthquake Hazard Program (ข้อมูลจริง)', uri: 'https://earthquake.usgs.gov/' }]);
+          drawChart();
+          liveStatus.className = 'text-xs text-emerald-400';
+          liveStatus.textContent = `อัปเดตข้อมูลจริงจาก USGS (โหมดสำรองอัตโนมัติ) เมื่อ ${new Date().toLocaleTimeString('th-TH')} — ไม่พบแผ่นดินไหวในรัศมี ${radiusKm} กม.`;
+          return;
+        }
+
+        const latest = features[0];
+        const mag = latest.properties.mag || 0;
+        const place = latest.properties.place || locationDesc;
+        const lvl = mag >= 5.5 ? 2 : mag >= 3.5 ? 1 : 0;
+        const graphVal = lvl === 2 ? 90 : lvl === 1 ? 55 : 20;
+
+        signalHistory.push(graphVal);
+        signalHistory.shift();
+        document.getElementById('peakText').textContent = `ค่าปัจจุบัน: ${graphVal}`;
+        setAlertState(
+          lvl,
+          `ตรวจพบแผ่นดินไหวขนาด M${mag.toFixed(1)} บริเวณ ${place}`,
+          lvl === 2
+            ? ['หมอบ ป้อง เกาะ ใต้โต๊ะที่แข็งแรง', 'หากอยู่ใกล้ชายฝั่งให้ขึ้นที่สูงทันทีเพื่อระวังสึนามิ', 'ติดตามประกาศจากกรมอุตุนิยมวิทยา']
+            : ['เฝ้าติดตามอาฟเตอร์ช็อกและประกาศจากทางการ'],
+          [{ title: 'ดูรายละเอียดแผ่นดินไหวบน USGS', uri: latest.properties.url || 'https://earthquake.usgs.gov/' }]
+        );
+        drawChart();
+
+        liveStatus.className = 'text-xs text-amber-400';
+        liveStatus.textContent = `อัปเดตจาก USGS (โหมดสำรองอัตโนมัติ) เมื่อ ${new Date().toLocaleTimeString('th-TH')}`;
+      };
+
+      try {
+        const response = await fetchWithRetry();
+        const result = await response.json();
+        const candidate = result.candidates?.[0];
+        const rawText = candidate?.content?.parts?.[0]?.text || '';
+
+        // ดึงแหล่งอ้างอิงจาก Google Search Grounding
+        let sources = [];
+        const groundingMetadata = candidate?.groundingMetadata;
+        if (groundingMetadata?.groundingAttributions) {
+          sources = groundingMetadata.groundingAttributions
+            .map(a => ({ uri: a.web?.uri, title: a.web?.title }))
+            .filter(s => s.uri && s.title);
+        }
+
+        // แปลง JSON จากคำตอบของ AI
+        let parsed = { level: 0, summary: rawText, guides: [] };
+        const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          try {
+            parsed = JSON.parse(jsonMatch[0]);
+          } catch (e) {}
+        }
+
+        const lvl = Number(parsed.level) || 0;
+        const graphVal = lvl === 2 ? 90 : lvl === 1 ? 50 : 5;
+        signalHistory.push(graphVal);
+        signalHistory.shift();
+        document.getElementById('peakText').textContent = `ค่าปัจจุบัน: ${graphVal}`;
+        setAlertState(lvl, parsed.summary || 'ไม่สามารถสรุปผลได้', parsed.guides || [], sources);
+        drawChart();
+
+        liveStatus.className = 'text-xs text-emerald-400';
+        liveStatus.textContent = `อัปเดตข้อมูลจริงเรียบร้อยเมื่อ ${new Date().toLocaleTimeString('th-TH')}`;
+      } catch (err) {
+        if (err.message === '429' || err.message === '404') {
+          liveStatus.className = 'text-xs text-amber-400';
+          liveStatus.textContent = err.message === '404'
+            ? 'API หลักไม่พร้อมใช้งาน (404) กำลังสลับใช้ข้อมูลจริงจาก USGS อัตโนมัติ...'
+            : 'โควตา API หลักเต็มชั่วคราว (429) กำลังสลับใช้ข้อมูลจริงจาก USGS อัตโนมัติ...';
+          try {
+            await checkUSGSFallback();
+            return;
+          } catch (fallbackErr) {
+            liveStatus.className = 'text-xs text-red-400';
+            liveStatus.textContent = `ไม่สามารถเชื่อมต่อทั้ง API หลักและ USGS ได้: ${fallbackErr.message}`;
+            return;
+          }
+        }
+        liveStatus.className = 'text-xs text-red-400';
+        liveStatus.textContent = `เกิดข้อผิดพลาดในการเชื่อมต่อ: ${err.message}`;
+      }
+    }
+
+    // บันทึกอัตโนมัติเมื่อพิมพ์ข้อมูล
+    ['inputName', 'inputAddress', 'inputProvince'].forEach(id => {
+      document.getElementById(id).addEventListener('input', saveProfile);
+    });
+
+    // Event Listeners
+    document.getElementById('btnLocate').addEventListener('click', () => {
+      if (!navigator.geolocation) {
+        document.getElementById('savedCoords').textContent = 'เบราว์เซอร์นี้ไม่รองรับ GPS';
+        return;
+      }
+      document.getElementById('savedCoords').textContent = 'กำลังขอสิทธิ์และดึงพิกัด...';
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          currentLat = pos.coords.latitude;
+          currentLng = pos.coords.longitude;
+          document.getElementById('savedCoords').textContent =
+            `${currentLat.toFixed(5)}, ${currentLng.toFixed(5)}`;
+          saveProfile();
+        },
+        () => {
+          document.getElementById('savedCoords').textContent = 'ไม่ได้รับอนุญาตให้เข้าถึงโลเคชัน';
+        }
+      );
+    });
+
+    document.getElementById('btnAddPlace').addEventListener('click', () => {
+      const name = document.getElementById('inputName').value.trim();
+      const address = document.getElementById('inputAddress').value.trim();
+      const province = document.getElementById('inputProvince').value.trim();
+      if (!name && !address && !province && currentLat === null) return;
+      savedPlaces.push({ name, address, province, lat: currentLat, lng: currentLng });
+      saveProfile();
+      renderSavedPlaces();
+      const msg = document.getElementById('saveMessage');
+      msg.classList.remove('hidden');
+      msg.textContent = 'เพิ่มสถานที่เข้าในรายการและจดจำเครื่องนี้อัตโนมัติแล้ว';
+      setTimeout(() => msg.classList.add('hidden'), 2500);
+    });
+
+    document.querySelectorAll('.radius-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const km = parseFloat(btn.getAttribute('data-radius'));
+        setRadius(km);
+        saveProfile();
+      });
+    });
+
+    document.getElementById('btnStart24h').addEventListener('click', () => {
+      document.getElementById('btnStart24h').classList.add('hidden');
+      document.getElementById('btnStop24h').classList.remove('hidden');
+      checkRealDisasterWithGemini();
+      clearInterval(monitorInterval);
+      // ตรวจสอบซ้ำอัตโนมัติทุก 5 นาทีขณะเปิดหน้าเว็บทิ้งไว้
+      monitorInterval = setInterval(checkRealDisasterWithGemini, 5 * 60 * 1000);
+    });
+
+    document.getElementById('btnStop24h').addEventListener('click', () => {
+      clearInterval(monitorInterval);
+      monitorInterval = null;
+      document.getElementById('btnStop24h').classList.add('hidden');
+      document.getElementById('btnStart24h').classList.remove('hidden');
+    });
+
+    document.getElementById('btnStopSiren').addEventListener('click', stopSiren);
+
+    window.addEventListener('resize', resizeAndDrawChart);
+    window.addEventListener('load', () => {
+      loadSavedProfile();
+      resizeAndDrawChart();
+    });
+  </script>
+</body>
+</html>
